@@ -254,12 +254,6 @@ public async Task Bind_ValidCommand_ShouldSucceed()
 - 💬 **Questions**: Post on GitHub Discussions
 - 🔧 **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md)
 
-## 📝 Version
-
-- **Current Version**: 0.0.4
-- **.NET Target**: net9.0
-- **Status**: Production Ready
-
 ## 📄 License
 
 This project is licensed under the MIT License. See LICENSE file for details.

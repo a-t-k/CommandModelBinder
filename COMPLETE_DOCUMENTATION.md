@@ -551,25 +551,6 @@ dotnet build
 dotnet test
 ```
 
-## Project Structure
-
-```
-src/
-??? CommandModelBinder/
-?   ??? ICommandAuthentication.cs
-?   ??? RequestCommandModelBinderProvider.cs
-?   ??? CommandAuthentications/
-?   ?   ??? DefaultCommandAuthentication.cs
-?   ?   ??? Attributes/
-?   ?       ??? ClaimRequirementAttribute.cs
-?   ?       ??? CommandAttributesCheck.cs
-?   ?       ??? ClaimRequirementFilter.cs
-?   ??? Tools/
-?       ??? CommandSerializer.cs
-??? Tests/
-    ??? RequestCommandModelBinderTests.cs
-```
-
 ## Creating Custom Handler
 
 ```csharp
@@ -622,18 +603,6 @@ dotnet pack -c Release -o nupkg
 
 ---
 
-## Version Information
-
-- **Current Version**: 0.0.4
-- **.NET Target**: net9.0
-- **Dependencies**:
-  - Microsoft.AspNetCore.Authorization 9.0.2
-  - Microsoft.AspNetCore.Mvc.Abstractions 2.3.0
-  - Microsoft.AspNetCore.Mvc.Core 2.3.0
-  - Newtonsoft.Json 13.0.3
-
----
-
 ## Quick Links
 
 - **GitHub**: https://github.com/a-t-k/CommandModelBinder
@@ -660,14 +629,3 @@ A: Yes! Use multiple handlers in the pipeline.
 A: Check `ModelState` errors and use `ILogger` for diagnostics.
 
 ---
-
-## Support
-
-- ?? Documentation: See above sections
-- ?? Report Issues: GitHub Issues
-- ?? Questions: GitHub Discussions
-- ?? Contributing: See Contributing section
-
----
-
-**Made with ?? for ASP.NET Core developers**

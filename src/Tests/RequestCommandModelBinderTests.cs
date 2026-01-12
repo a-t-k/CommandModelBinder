@@ -35,7 +35,7 @@ public class RequestCommandModelBinderTests
         var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>();
         var bindingContext = new DefaultModelBindingContext();
         var bodyPayloadAsString = "{}";
-        var bodyStream = this.GenerateStreamFromString(bodyPayloadAsString);
+        var bodyStream = GenerateStreamFromString(bodyPayloadAsString);
         var httpContext = new DefaultHttpContext();
         var request = new DefaultHttpRequest(httpContext) { Body = bodyStream };
         bindingContext.ActionContext = new ActionContext { HttpContext = httpContext };
@@ -55,7 +55,7 @@ public class RequestCommandModelBinderTests
         var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>();
         var bindingContext = new DefaultModelBindingContext();
         string? bodyPayloadAsString = null;
-        var bodyStream = this.GenerateStreamFromString(bodyPayloadAsString);
+        var bodyStream = GenerateStreamFromString(bodyPayloadAsString);
         var httpContext = new DefaultHttpContext();
         var request = new DefaultHttpRequest(httpContext) { Body = bodyStream };
         bindingContext.ActionContext = new ActionContext { HttpContext = httpContext };
@@ -74,7 +74,7 @@ public class RequestCommandModelBinderTests
         var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>();
         var bindingContext = new DefaultModelBindingContext();
         var bodyPayloadAsString = "I_Am_Not_Valid_Json";
-        var bodyStream = this.GenerateStreamFromString(bodyPayloadAsString);
+        var bodyStream = GenerateStreamFromString(bodyPayloadAsString);
         var httpContext = new DefaultHttpContext();
         var request = new DefaultHttpRequest(httpContext) { Body = bodyStream };
         bindingContext.ActionContext = new ActionContext { HttpContext = httpContext };
@@ -92,7 +92,7 @@ public class RequestCommandModelBinderTests
     {
         var command = new TestCommand();
         var bodyPayloadAsString = command.SerializeCommand<IRequestTestCommand>();
-        var bodyStream = this.GenerateStreamFromString(bodyPayloadAsString);
+        var bodyStream = GenerateStreamFromString(bodyPayloadAsString);
         var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>();
         var bindingContext = new DefaultModelBindingContext();
         var httpContext = new DefaultHttpContext();
@@ -108,12 +108,14 @@ public class RequestCommandModelBinderTests
     }
 
     [Test]
-    public async Task When_BodyPayloadCanBindToCommand_And_CommandAuthIsSet_And_NoAuthenticationAttributeIsSet_SetError()
+    public async Task
+        When_BodyPayloadCanBindToCommand_And_CommandAuthIsSet_And_NoAuthenticationAttributeIsSet_SetError()
     {
         var command = new TestCommand();
         var bodyPayloadAsString = command.SerializeCommand<IRequestTestCommand>();
-        var bodyStream = this.GenerateStreamFromString(bodyPayloadAsString);
-        var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>(new List<ICommandAuthentication> { new DefaultCommandAuthentication() });
+        var bodyStream = GenerateStreamFromString(bodyPayloadAsString);
+        var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>(new List<ICommandAuthentication>
+            { new DefaultCommandAuthentication() });
         var bindingContext = new DefaultModelBindingContext();
         var httpContext = new DefaultHttpContext();
         var request = new DefaultHttpRequest(httpContext) { Body = bodyStream };
@@ -132,8 +134,9 @@ public class RequestCommandModelBinderTests
     {
         var command = new TestCommandWithAnonymousAttribute();
         var bodyPayloadAsString = command.SerializeCommand<IRequestTestCommand>();
-        var bodyStream = this.GenerateStreamFromString(bodyPayloadAsString);
-        var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>(new List<ICommandAuthentication> { new DefaultCommandAuthentication() });
+        var bodyStream = GenerateStreamFromString(bodyPayloadAsString);
+        var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>(new List<ICommandAuthentication>
+            { new DefaultCommandAuthentication() });
         var bindingContext = new DefaultModelBindingContext();
         var httpContext = new DefaultHttpContext();
         var request = new DefaultHttpRequest(httpContext) { Body = bodyStream };
@@ -148,13 +151,14 @@ public class RequestCommandModelBinderTests
 
 
     [Test]
-    public async Task When_BodyPayloadCanBindToCommand_And_RoleAdministratorWithAutorizeAttributeIsSet_SetError()
+    public async Task When_BodyPayloadCanBindToCommand_And_RoleAdministratorWithAuthorizeAttributeIsSet_SetError()
     {
         var command = new TestCommandWithRoleAdministrator();
         var bodyPayloadAsString = command.SerializeCommand<IRequestTestCommand>();
-        var bodyStream = this.GenerateStreamFromString(bodyPayloadAsString);
-        var principal = this.GetClaimsPrincipal();
-        var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>(new List<ICommandAuthentication> { new DefaultCommandAuthentication() });
+        var bodyStream = GenerateStreamFromString(bodyPayloadAsString);
+        var principal = GetClaimsPrincipal();
+        var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>(new List<ICommandAuthentication>
+            { new DefaultCommandAuthentication() });
         var bindingContext = new DefaultModelBindingContext();
         var httpContext = new DefaultHttpContext
         {
@@ -171,13 +175,14 @@ public class RequestCommandModelBinderTests
     }
 
     [Test]
-    public async Task When_BodyPayloadCanBindToCommand_And_WrongRoleAndAutorizeAttributeIsSet_SetSuccess()
+    public async Task When_BodyPayloadCanBindToCommand_And_WrongRoleAndAuthorizeAttributeIsSet_SetSuccess()
     {
         var command = new TestCommandWithWrongRole();
         var bodyPayloadAsString = command.SerializeCommand<IRequestTestCommand>();
-        var bodyStream = this.GenerateStreamFromString(bodyPayloadAsString);
-        var principal = this.GetClaimsPrincipal();
-        var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>(new List<ICommandAuthentication> { new DefaultCommandAuthentication() });
+        var bodyStream = GenerateStreamFromString(bodyPayloadAsString);
+        var principal = GetClaimsPrincipal();
+        var modelBinder = new RequestCommandModelBinder<IRequestTestCommand>(new List<ICommandAuthentication>
+            { new DefaultCommandAuthentication() });
         var bindingContext = new DefaultModelBindingContext();
         var httpContext = new DefaultHttpContext
         {
@@ -206,8 +211,8 @@ public class RequestCommandModelBinderTests
 
     private ClaimsPrincipal GetClaimsPrincipal()
     {
-        var claimsIdentity = new List<Claim>() { new(ClaimTypes.Role, "Administrator"), new("Test.Claim", string.Empty) };
-        var identity = new ClaimsIdentity(claimsIdentity, authenticationType: "OnlyTestAndSetIsAuthenticatedToTrue");
+        var claimsIdentity = new List<Claim> { new(ClaimTypes.Role, "Administrator"), new("Test.Claim", string.Empty) };
+        var identity = new ClaimsIdentity(claimsIdentity, "OnlyTestAndSetIsAuthenticatedToTrue");
         var principal = new ClaimsPrincipal(identity);
         return principal;
     }
