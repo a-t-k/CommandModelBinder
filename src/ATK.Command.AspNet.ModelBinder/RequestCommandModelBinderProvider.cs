@@ -1,16 +1,18 @@
-using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Newtonsoft.Json;
 
-namespace CommandModelBinder;
+namespace ATK.Command.AspNet.ModelBinder;
+
 public class RequestCommandModelBinderProvider<T> : IModelBinderProvider
 {
     private readonly IEnumerable<ICommandAuthentication> commandAuthentications;
+
     public RequestCommandModelBinderProvider(IEnumerable<ICommandAuthentication> commandAuthentications = null)
     {
         this.commandAuthentications = commandAuthentications ?? [];
@@ -47,7 +49,10 @@ public class RequestCommandModelBinder<T> : IModelBinder
 
         string json;
         using (var reader = new StreamReader(bindingContext.ActionContext.HttpContext.Request.Body, Encoding.UTF8))
+        {
             json = reader.ReadToEndAsync().Result;
+        }
+
         if (string.IsNullOrWhiteSpace(json))
         {
             bindingContext.Result = ModelBindingResult.Failed();
@@ -58,7 +63,7 @@ public class RequestCommandModelBinder<T> : IModelBinder
         try
         {
             var settings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.Objects };
-            if (!this.IsValid(json, settings, out var model))
+            if (!this.IsValid(json, settings, out dynamic model))
             {
                 bindingContext.Result = ModelBindingResult.Failed();
                 bindingContext.ModelState.TryAddModelError("Unauthorized", "not valid json.");
@@ -83,7 +88,8 @@ public class RequestCommandModelBinder<T> : IModelBinder
                 return Task.CompletedTask;
             }
 
-            if (this.commandAuthentications.Any() && this.commandAuthentications.All(commandAuthentication => commandAuthentication.Execute(bindingContext, model) is true))
+            if (this.commandAuthentications.Any() && this.commandAuthentications.All(commandAuthentication =>
+                    commandAuthentication.Execute(bindingContext, model) is true))
             {
                 bindingContext.Result = ModelBindingResult.Success(model);
                 return Task.CompletedTask;
@@ -99,7 +105,8 @@ public class RequestCommandModelBinder<T> : IModelBinder
         return Task.CompletedTask;
     }
 
-    private bool IsValid(string jsonValue, JsonSerializerSettings jsonSerializerSettings, out dynamic deserializedObject)
+    private bool IsValid(string jsonValue, JsonSerializerSettings jsonSerializerSettings,
+        out dynamic deserializedObject)
     {
         deserializedObject = null;
         try

@@ -27,7 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\CommandModelBinder\CommandModelBinder.csproj" />
+    <ProjectReference Include="..\ATK.Command.AspNet.ModelBinder\ATK.Command.AspNet.ModelBinder.csproj" />
   </ItemGroup>
 
   <ItemGroup>
