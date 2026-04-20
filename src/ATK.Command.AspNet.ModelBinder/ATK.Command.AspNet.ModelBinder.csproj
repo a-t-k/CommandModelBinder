@@ -4,9 +4,9 @@
 		<OutputType>library</OutputType>
 		<TargetFramework>net10.0</TargetFramework>
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-		<Title>Binding requests to commands.</Title>
+		<Title>ModelBinder for Commands by Interface-Type.</Title>
 		<Version>0.0.5</Version>
-		<Description>Command Model Binder for ASP.NET Core.</Description>
+		<Description>Automatically bind JSON command objects from HTTP requests based on a command interface</Description>
 		<RepositoryUrl>https://github.com/a-t-k/</RepositoryUrl>
 		<PackageLicenseFile>LICENSE</PackageLicenseFile>
 		<PackageReadmeFile>README.md</PackageReadmeFile>

@@ -1,268 +1,458 @@
-﻿# CommandModelBinder for ASP.NET Core
+# How to Use Model Binder in ASP.NET
 
-A professional, lightweight library for binding HTTP requests to strongly-typed command objects with built-in authentication, authorization, and serialization support.
+This guide explains how to use the Model Binder to automatically bind JSON command objects from HTTP requests based on a command interface.
 
-## 🚀 Features
+## Installation
 
-* **Type-Safe Command Binding** - Generic type support for strongly-typed commands
-* **Built-in Authentication** - Support for role-based and claim-based authorization
-* **Authorization Attributes** - Use `[Authorize]`, `[AllowAnonymous]`, `[ClaimRequirement]`
-* **Automatic JSON Serialization** - Consistent handling with type information
-* **Extensible** - Create custom authentication handlers for specialized logic
-* **FluentValidation Ready** - Compatible with validation frameworks
-* **Production-Ready** - Battle-tested quality code
-
-## 📦 Installation
-
-### NuGet Package Manager
-```
-Install-Package CommandModelBinder
+```bash 
+dotnet add package ATK.Command.AspNet.ModelBinder
 ```
 
-### .NET CLI
-```bash
-dotnet add package CommandModelBinder
-```
+## Core Concept
 
-The package is available on [NuGet](https://www.nuget.org/packages/CommandModelBinder/).
+The model binder works on the basis of a **command interface** that all commands implement. This enables:
+- ✅ Polymorphic binding of multiple command types
+- ✅ Centralized authentication and validation
+- ✅ Type-safe deserialization based on `$type` in JSON
 
-## ⚡ Quick Start
+## Step-by-Step Guide
 
-### 1. Define Your Command Interface
+### Step 1: Define Command Interface
+
+Create an interface that all commands will implement:
+
 ```csharp
-public interface IMyCommand { }
-```
-
-### 2. Create Commands
-```csharp
-public class CreateUserCommand : IMyCommand
+namespace MyApp.Commands
 {
-    public string FirstName { get; set; }
-    public string LastName { get; set; }
-    public string Email { get; set; }
+    public interface IUserCommand
+    {
+        // All commands implementing IUserCommand can be bound
+    }
 }
 ```
 
-### 3. Register in Program.cs
+### Step 2: Create Concrete Commands
+
+Create concrete command classes that implement the interface:
+
 ```csharp
-using CommandModelBinder;
+using System.ComponentModel.DataAnnotations;
+
+public class CreateUserCommand : IUserCommand
+{
+    [Required]
+    [StringLength(50)]
+    public string Username { get; set; }
+
+    [Required]
+    [EmailAddress]
+    public string Email { get; set; }
+
+    public string FullName { get; set; }
+}
+
+public class UpdateUserCommand : IUserCommand
+{
+    [Required]
+    public int UserId { get; set; }
+
+    [StringLength(50)]
+    public string Username { get; set; }
+
+    [EmailAddress]
+    public string Email { get; set; }
+}
+
+public class DeleteUserCommand : IUserCommand
+{
+    [Required]
+    public int UserId { get; set; }
+}
+```
+
+### Step 3: Register Model Binder
+
+Register the model binder **for the interface** in `Program.cs`:
+
+```csharp
+using ATK.Command.AspNet.ModelBinder;
+using ATK.Command.AspNet.ModelBinder.CommandAuthentications;
+
+var builder = WebApplicationBuilder.CreateBuilder(args);
+
+// Setup authentication
+builder.Services.AddAuthentication("Bearer");
+builder.Services.AddAuthorization();
+
+// Register model binder with the command interface
+var commandAuthentications = new List<ICommandAuthentication>
+{
+    new DefaultCommandAuthentication()
+};
 
 builder.Services.AddControllers(options =>
 {
-    options.ModelBinderProviders.Insert(0,
-        new RequestCommandModelBinderProvider<IMyCommand>(
-            new List<ICommandAuthentication> 
-            { 
-                new DefaultCommandAuthentication() 
-            }));
+    // IMPORTANT: Register the INTERFACE, not individual command classes!
+    options.ModelBinderProviders.Insert(0, 
+        new RequestCommandModelBinderProvider<IUserCommand>(commandAuthentications));
 });
+
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.Run();
 ```
 
-### 4. Use in Your Controller
+### Step 4: Use in Controller
+
+The controller accepts the interface as parameter. The model binder automatically deserializes to the correct command type:
+
 ```csharp
 [ApiController]
-[Route("api/users")]
+[Route("api/[controller]")]
 public class UserController : ControllerBase
 {
-    [HttpPost("create")]
-    public IActionResult Create([FromBody] IMyCommand command)
+    [HttpPost]
+    public IActionResult ProcessUserCommand(IUserCommand command)
     {
+        // Check validation
         if (!ModelState.IsValid)
-            return BadRequest(ModelState);
-
-        if (command is CreateUserCommand createCmd)
         {
-            // Process command
-            return Ok($"User {createCmd.FirstName} created");
+            return BadRequest(ModelState);
         }
 
-        return BadRequest();
+        // Use pattern matching to check the concrete type
+        return command switch
+        {
+            CreateUserCommand createCmd => HandleCreateUser(createCmd),
+            UpdateUserCommand updateCmd => HandleUpdateUser(updateCmd),
+            DeleteUserCommand deleteCmd => HandleDeleteUser(deleteCmd),
+            _ => BadRequest("Unknown command type")
+        };
+    }
+
+    private IActionResult HandleCreateUser(CreateUserCommand command)
+    {
+        // Create new user
+        return Ok(new { message = $"User {command.Username} created" });
+    }
+
+    private IActionResult HandleUpdateUser(UpdateUserCommand command)
+    {
+        // Update user
+        return Ok(new { message = $"User {command.UserId} updated" });
+    }
+
+    private IActionResult HandleDeleteUser(DeleteUserCommand command)
+    {
+        // Delete user
+        return Ok(new { message = $"User {command.UserId} deleted" });
     }
 }
 ```
 
-## 🔒 Authentication Examples
+### Step 5: Send JSON Request
 
-### Anonymous Access
+The JSON must include the `$type` information so the model binder deserializes to the correct command type:
+
+```bash
+# CreateUserCommand
+curl -X POST https://localhost:5001/api/user \
+  -H "Content-Type: application/json" \
+  -d '{
+    "$type": "MyApp.Commands.CreateUserCommand, MyApp",
+    "username": "john.doe",
+    "email": "john@example.com",
+    "fullName": "John Doe"
+  }'
+
+# UpdateUserCommand
+curl -X POST https://localhost:5001/api/user \
+  -H "Content-Type: application/json" \
+  -d '{
+    "$type": "MyApp.Commands.UpdateUserCommand, MyApp",
+    "userId": 1,
+    "username": "jane.doe",
+    "email": "jane@example.com"
+  }'
+
+# DeleteUserCommand
+curl -X POST https://localhost:5001/api/user \
+  -H "Content-Type: application/json" \
+  -d '{
+    "$type": "MyApp.Commands.DeleteUserCommand, MyApp",
+    "userId": 1
+  }'
+```
+
+## Authentication & Authorization
+
+### Allow Anonymous Commands
+
+To allow a command without authentication, use the `[AllowAnonymous]` attribute:
+
 ```csharp
 [AllowAnonymous]
-public class PublicSearchCommand : IMyCommand { }
+public class PublicSearchCommand : IUserCommand
+{
+    public string Query { get; set; }
+}
 ```
 
-### Role-Based Authorization
-```csharp
-[Authorize(Roles = "Administrator")]
-public class AdminCommand : IMyCommand { }
-```
+### Require Roles
 
-### Claim-Based Authorization
-```csharp
-[ClaimRequirement("Department", "IT")]
-public class ITCommand : IMyCommand { }
-```
-
-## 🏗️ Architecture
-
-### Core Components
-
-| Component | Purpose |
-|-----------|---------|
-| `RequestCommandModelBinderProvider<T>` | Factory for creating model binders |
-| `RequestCommandModelBinder<T>` | Core binding and deserialization logic |
-| `ICommandAuthentication` | Extensible authentication interface |
-| `DefaultCommandAuthentication` | Standard authentication implementation |
-| `CommandSerializer` | Consistent JSON serialization |
-| `ClaimRequirementAttribute` | Claim-based authorization attribute |
-
-### Request Flow
-```
-HTTP Request
-    ↓
-JSON Deserialization
-    ↓
-Type Validation
-    ↓
-Authentication Check (Attributes)
-    ↓
-ModelState Validation
-    ↓
-Controller Action Parameter
-```
-
-## 🔧 Custom Authentication Handlers
-
-Create specialized authentication logic:
+Use the `[Authorize]` attribute to require specific roles:
 
 ```csharp
-public class CustomAuthHandler : ICommandAuthentication
+[Authorize(Roles = "Admin")]
+public class DeleteUserCommand : IUserCommand
+{
+    [Required]
+    public int UserId { get; set; }
+}
+```
+
+### Require Claims
+
+Use the `[ClaimRequirement]` attribute for claim-based authorization:
+
+```csharp
+[ClaimRequirement("department", "hr")]
+public class PromoteEmployeeCommand : IHRCommand
+{
+    public int EmployeeId { get; set; }
+    public string NewPosition { get; set; }
+}
+```
+
+### Custom Authentication
+
+Implement `ICommandAuthentication` for custom authentication logic:
+
+```csharp
+public class ApiKeyCommandAuth : ICommandAuthentication
 {
     public bool Execute(ModelBindingContext bindingContext, object model)
     {
-        // Your custom authentication logic
-        if (/* your condition */)
-            return true;
+        var httpContext = bindingContext.ActionContext.HttpContext;
 
-        bindingContext.ModelState.TryAddModelError("Unauthorized", "Custom error");
-        return false;
+        if (!httpContext.Request.Headers.TryGetValue("X-API-Key", out var apiKey))
+        {
+            bindingContext.ModelState.TryAddModelError("Unauthorized", "Missing API Key");
+            return false;
+        }
+
+        if (!ValidateApiKey(apiKey.ToString()))
+        {
+            bindingContext.ModelState.TryAddModelError("Unauthorized", "Invalid API Key");
+            return false;
+        }
+
+        bindingContext.Result = ModelBindingResult.Success(model);
+        return true;
+    }
+
+    private bool ValidateApiKey(string apiKey)
+    {
+        // Your validation logic
+        return !string.IsNullOrEmpty(apiKey);
     }
 }
 
-// Register it
-var handlers = new List<ICommandAuthentication>
+// Register in Program.cs
+var authentications = new List<ICommandAuthentication>
 {
-    new DefaultCommandAuthentication(),
-    new CustomAuthHandler()
+    new ApiKeyCommandAuth(),
+    new DefaultCommandAuthentication()
 };
-```
 
-## ✨ Key Features
-
-### 1. Type Safety
-Generic parameter `T` ensures only matching commands are bound:
-```csharp
-public class RequestCommandModelBinder<IMyCommand> { }
-```
-
-### 2. Flexible Authentication
-- Role-based: `[Authorize(Roles = "...")]`
-- Claim-based: `[ClaimRequirement("type", "value")]`
-- Anonymous: `[AllowAnonymous]`
-- Custom: Implement `ICommandAuthentication`
-
-### 3. Serialization
-Automatic JSON serialization with:
-- Type name handling
-- CamelCase property names
-- Nested object support
-- Enum handling
-
-### 4. Error Handling
-Clear error messages in ModelState:
-- "no command." - Empty body
-- "not valid json." - Invalid JSON
-- "Cant parse to object." - Type mismatch
-- "User is not in role." - Authorization failure
-- "User does not have claim." - Claim mismatch
-
-## 📋 Requirements
-
-- **.NET Version**: 9.0 or later
-- **ASP.NET Core**: 9.0 compatible
-- **Dependencies**:
-  - Microsoft.AspNetCore.Authorization
-  - Microsoft.AspNetCore.Mvc.Abstractions
-  - Microsoft.AspNetCore.Mvc.Core
-  - Newtonsoft.Json
-
-## 🧪 Testing
-
-The library includes comprehensive unit tests. Run tests with:
-
-```bash
-dotnet test
-```
-
-Example unit test:
-```csharp
-[Test]
-public async Task Bind_ValidCommand_ShouldSucceed()
+builder.Services.AddControllers(options =>
 {
-    var command = new MyCommand();
-    var json = command.SerializeCommand<IMyCommand>();
-    var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
-    
-    var binder = new RequestCommandModelBinder<IMyCommand>(
-        new[] { new DefaultCommandAuthentication() });
-    var ctx = new DefaultModelBindingContext
-    {
-        ActionContext = new ActionContext 
-        { 
-            HttpContext = new DefaultHttpContext { Request = { Body = stream } } 
-        },
-        ModelState = new ModelStateDictionary()
-    };
+    options.ModelBinderProviders.Insert(0, 
+        new RequestCommandModelBinderProvider<IUserCommand>(authentications));
+});
+```
 
-    await binder.BindModelAsync(ctx);
+## Data Validation
 
-    Assert.That(ctx.ModelState.IsValid);
+Use DataAnnotations for automatic validation:
+
+```csharp
+public class CreateUserCommand : IUserCommand
+{
+    [Required(ErrorMessage = "Username is required")]
+    [StringLength(50, MinimumLength = 3, 
+        ErrorMessage = "Username must be between 3 and 50 characters")]
+    public string Username { get; set; }
+
+    [Required]
+    [EmailAddress(ErrorMessage = "Invalid email address")]
+    public string Email { get; set; }
+
+    [MinLength(5, ErrorMessage = "FullName must be at least 5 characters")]
+    public string FullName { get; set; }
 }
 ```
 
-## 🎯 Use Cases
+### Validation in Controller
 
-- **E-Commerce**: Product catalog and order management
-- **CRM Systems**: Customer relationship management commands
-- **Admin Panels**: User management and configuration
-- **API Gateways**: Request routing and transformation
-- **Microservices**: Inter-service command dispatching
-- **Real-time Applications**: WebSocket command handling
+```csharp
+[HttpPost]
+public IActionResult ProcessCommand(IUserCommand command)
+{
+    if (!ModelState.IsValid)
+    {
+        var errors = ModelState.Values
+            .SelectMany(v => v.Errors)
+            .Select(e => e.ErrorMessage);
 
-## 🚀 Best Practices
+        return BadRequest(new { errors = errors });
+    }
 
-1. **Validate ModelState** - Always check `ModelState.IsValid` before processing
-2. **Default to Secure** - Require authentication unless marked `[AllowAnonymous]`
-3. **Use Claims over Roles** - Claim-based authorization is more fine-grained
-4. **Test All Paths** - Test authenticated, unauthenticated, and wrong-role scenarios
-5. **Document Requirements** - Comment authorization requirements on commands
-6. **Use DTOs** - Map commands to domain models, don't use directly
-7. **Handle Errors** - Log authorization failures for security monitoring
+    // Process command
+    return Ok();
+}
+```
 
-## 📞 Support
+## Multiple Command Interfaces
 
-- 📖 **Documentation**: See links above
-- 🐛 **Issues**: [GitHub Issues](https://github.com/a-t-k/CommandModelBinder/issues)
-- 💬 **Questions**: Post on GitHub Discussions
-- 🔧 **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md)
+You can register multiple command interfaces:
 
-## 📄 License
+```csharp
+builder.Services.AddControllers(options =>
+{
+    var defaultAuth = new List<ICommandAuthentication>
+    {
+        new DefaultCommandAuthentication()
+    };
 
-This project is licensed under the MIT License. See LICENSE file for details.
+    // Register different command interfaces
+    options.ModelBinderProviders.Insert(0, 
+        new RequestCommandModelBinderProvider<IUserCommand>(defaultAuth));
+    options.ModelBinderProviders.Insert(1, 
+        new RequestCommandModelBinderProvider<IOrderCommand>(defaultAuth));
+    options.ModelBinderProviders.Insert(2, 
+        new RequestCommandModelBinderProvider<IProductCommand>(defaultAuth));
+});
+```
 
-## 🔗 Links
+## Error Handling
 
-- **GitHub**: https://github.com/a-t-k/CommandModelBinder
-- **NuGet**: https://www.nuget.org/packages/CommandModelBinder/
-- **Issues**: https://github.com/a-t-k/CommandModelBinder/issues
+The model binder provides informative error messages in `ModelState`:
+
+| Error | Meaning |
+|---|---|
+| "no command." | Request body is empty |
+| "not valid json." | Request body is not valid JSON |
+| "Cant parse to object." | JSON does not match the command type |
+| "Unauthorized" | User is not authenticated |
+
+Handle errors in your controller:
+
+```csharp
+[HttpPost]
+public IActionResult ProcessCommand(IUserCommand command)
+{
+    if (!ModelState.IsValid)
+    {
+        return BadRequest(new 
+        { 
+            errors = ModelState
+                .Where(ms => ms.Value.Errors.Count > 0)
+                .ToDictionary(
+                    kvp => kvp.Key,
+                    kvp => kvp.Value.Errors.Select(e => e.ErrorMessage))
+        });
+    }
+
+    // Process command
+    return Ok();
+}
+```
+
+## Complete Configuration Example
+
+```csharp
+using ATK.Command.AspNet.ModelBinder;
+using ATK.Command.AspNet.ModelBinder.CommandAuthentications;
+using MyApp.Commands;
+
+var builder = WebApplicationBuilder.CreateBuilder(args);
+
+// Setup authentication
+builder.Services.AddAuthentication("Bearer");
+builder.Services.AddAuthorization();
+
+// Configure model binder
+var commandAuthentications = new List<ICommandAuthentication>
+{
+    new DefaultCommandAuthentication()
+};
+
+builder.Services.AddControllers(options =>
+{
+    // Register the command interface, not individual classes!
+    options.ModelBinderProviders.Insert(0, 
+        new RequestCommandModelBinderProvider<IUserCommand>(commandAuthentications));
+    options.ModelBinderProviders.Insert(1, 
+        new RequestCommandModelBinderProvider<IOrderCommand>(commandAuthentications));
+});
+
+var app = builder.Build();
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.Run();
+```
+
+## Best Practices
+
+1. **Always register the interface** - Not individual command classes
+   ```csharp
+   // ✅ Correct
+   new RequestCommandModelBinderProvider<IUserCommand>(auth)
+
+   // ❌ Wrong
+   new RequestCommandModelBinderProvider<CreateUserCommand>(auth)
+   ```
+
+2. **Include $type in JSON** - The model binder needs this information
+   ```json
+   {
+     "$type": "MyApp.Commands.CreateUserCommand, MyApp",
+     "username": "john"
+   }
+   ```
+
+3. **Use pattern matching** - For dispatching to the right handlers
+   ```csharp
+   return command switch
+   {
+       CreateUserCommand cmd => Handle(cmd),
+       UpdateUserCommand cmd => Handle(cmd),
+       _ => BadRequest()
+   };
+   ```
+
+4. **Always validate ModelState** - Before processing the command
+   ```csharp
+   if (!ModelState.IsValid)
+       return BadRequest(ModelState);
+   ```
+
+5. **Authentication is required** - Commands require authentication unless `[AllowAnonymous]` is set
+   ```csharp
+   [AllowAnonymous]
+   public class PublicCommand : IUserCommand { }
+   ```
+
+## Requirements
+
+- .NET 10.0 or higher
+- ASP.NET Core 9.0 or higher
+- Dependencies: Newtonsoft.Json, Microsoft.AspNetCore.Mvc.Core
 
 ---
 
